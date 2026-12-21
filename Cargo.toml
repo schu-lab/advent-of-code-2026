@@ -1,0 +1,12 @@
+[package]
+name = "aoc2026"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# crossterm is re-exported as ratatui::crossterm, so the versions always match.
+ratatui = "0.30"
+
+[profile.dev]
+# Puzzle solutions can be slow without optimizations; this keeps debug builds usable.
+opt-level = 1
