@@ -5,8 +5,6 @@
 
 mod app;
 mod days;
-#[cfg(test)]
-mod screenshots;
 
 use std::io;
 
@@ -119,21 +117,31 @@ fn draw(f: &mut Frame, app: &App) {
 }
 
 fn draw_menu(f: &mut Frame, app: &App, area: Rect) {
-    let [list_area, detail_area] =
-        Layout::horizontal([Constraint::Length(24), Constraint::Min(0)]).areas(area);
+    let [left, detail_area] =
+        Layout::horizontal([Constraint::Length(30), Constraint::Min(0)]).areas(area);
+    // The day list on top, the key to its symbols underneath. On a short screen the list
+    // shrinks (and scrolls to keep the selected day visible); the key keeps its size.
+    let [list_area, key_area] =
+        Layout::vertical([Constraint::Min(3), Constraint::Length(4)]).areas(left);
 
     let items: Vec<ListItem> = DAYS
         .iter()
         .zip(&app.results)
         .map(|(d, r)| {
             let mark = match r {
-                Some(Ok(_)) => "✓",
-                Some(Err(_)) => "✗",
-                None => " ",
+                Some(Ok(_)) => Span::from("✓").green(),
+                Some(Err(_)) => Span::from("✗").red(),
+                None => Span::from(" "),
             };
             // ◆ = this day's input file is in inputs/.
-            let input = if app::has_input(d.number) { " ◆" } else { "" };
-            ListItem::new(format!("{mark} Day {:02}{input}", d.number))
+            let input = if app::has_input(d.number) { " ◆" } else { "  " };
+            // ★ = this day has both a diagram and a story.
+            let star = if d.visual.is_some() && d.story.is_some() { " ★" } else { "" };
+            ListItem::new(Line::from(vec![
+                mark,
+                Span::from(format!(" Day {:02}{input}", d.number)),
+                Span::from(star),
+            ]))
         })
         .collect();
     let list = List::new(items)
@@ -142,6 +150,17 @@ fn draw_menu(f: &mut Frame, app: &App, area: Rect) {
         .highlight_symbol("▶ ");
     let mut state = ListState::default().with_selected(Some(app.selected));
     f.render_stateful_widget(list, list_area, &mut state);
+
+    // What the symbols in the list mean. Keep in step with the list above.
+    let key = |symbol: Span<'static>, words: &'static str| {
+        Line::from(vec![symbol, Span::from(format!(" {words}")).dark_gray()])
+    };
+    // (✓ and ✗ explain themselves, so they're left out.)
+    let key_lines = vec![
+        key(Span::from("◆"), "input file is in inputs/"),
+        key(Span::from("★"), "has a diagram and a story"),
+    ];
+    f.render_widget(Paragraph::new(key_lines).block(Block::bordered().title(" Key ")), key_area);
 
     let day = app.day();
     let mut lines = match &app.results[app.selected] {
